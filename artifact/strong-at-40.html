@@ -1093,7 +1093,7 @@ function renderSession(ds, inline) {
   if (!done) {
     if (s.status === 'planned' && ds <= today()) out += `<button class="btn" data-act="start" data-d="${ds}">Start session</button>`;
     const last = (s.chat || []).filter(c => c.role === 'assistant').slice(-1)[0];
-    out += `<div class="card chat"><span class="label">Change it</span>
+    out += `<div class="card chat"><span class="label">Change it</span><p class="small muted">Ask for any change below. To replace just one exercise, tap the arrows next to it.</p>
       ${last ? `<p class="reply">${esc(last.text)}</p>` : ''}
       <div class="chips">${['Make it 30 min','No jumping','Easier today','Less legs'].map(c => `<button class="chip" data-act="chatChip" data-d="${ds}" data-v="${esc(c)}" ${editing ? 'disabled' : ''}>${esc(c)}</button>`).join('')}</div>
       <form class="chat-row" data-form="chat" data-d="${ds}"><input class="field" id="chat-${ds}" placeholder="e.g. gym is packed, swap the bench" autocomplete="off" ${editing ? 'disabled' : ''}><button class="btn" type="submit" ${editing ? 'disabled' : ''}>Send</button></form>
