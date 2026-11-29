@@ -181,6 +181,10 @@ input.field::placeholder,textarea.field::placeholder{color:var(--dim)}
 .rpe .chip{min-height:52px;font-family:var(--mono);font-size:18px;font-weight:700}
 .toggle3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .toggle2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.mealrow{display:grid;grid-template-columns:96px 1fr;gap:8px;align-items:center}
+.mealrow .chip{min-height:44px;padding:0 4px;font-size:14px}
+.mealrow .chip[data-v="skipped"][aria-pressed="true"]{border-color:var(--amber);background:color-mix(in srgb,var(--amber) 18%,var(--surface2))}
+.mealrow .chip[data-v="takeout"][aria-pressed="true"]{border-color:var(--miss);background:color-mix(in srgb,var(--miss) 16%,var(--surface2))}
 
 /* Tab bar + timer */
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:0 max(8px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(8px,env(safe-area-inset-left,0px))}
@@ -292,6 +296,9 @@ const MINUTES = [20, 30, 45, 60, 90];
 const ENERGY = [[1,'Empty'],[2,'Low'],[3,'OK'],[4,'Good'],[5,'Great']];
 const SORE = ['Legs','Hips/glutes','Lower back','Upper back','Chest','Shoulders','Arms','Neck','Core'];
 const HIT = ['Legs','Hinge / lower back','Push','Pull','Core','Cardio','Full body'];
+// Five daily meals, stored per check-in as meals: {breakfast, snack_am, lunch, snack_pm, dinner} = 'good' | 'skipped' | 'takeout'
+const MEALS = [['breakfast','Breakfast'],['snack_am','Mid-morning'],['lunch','Lunch'],['snack_pm','Afternoon'],['dinner','Dinner']];
+const MEAL_ST = [['good','Good'],['skipped','Skipped'],['takeout','Takeout']];
 const QUICK_KINDS = ['strength','crossfit','conditioning','mobility','tough','bike','minimum'];
 
 const it = (name, sets, reps, load = '', rest = '', notes = '') => ({ name, sets, reps, load, rest, notes });
@@ -698,7 +705,7 @@ function checkinTxt(ds) {
   for (let k = 0; k < 5; k++) {
     const d = addDays(ds, -k), c = S.checkins[d]; if (!c) continue;
     const prot = ['b','l','d'].filter(x => c.protein?.[x]).length;
-    lines.push(`${d}: sleep ${c.sleep ?? '?'} h, food ${c.rating ?? '?'}/5, water ${c.water || '?'}, alcohol ${c.alcohol ? 'yes' : 'no'}${c.note ? ', note: ' + c.note : ''}`);
+    lines.push(`${d}: sleep ${c.sleep ?? '?'} h, food ${c.rating ?? '?'}/5${mealsTxt(c)}, water ${c.water || '?'}, alcohol ${c.alcohol ? 'yes' : 'no'}${c.note ? ', note: ' + c.note : ''}`);
   }
   return lines.join('\n') || 'No check-ins yet.';
 }
@@ -1069,7 +1076,7 @@ function checkinCard(ds) {
   if (c) {
     const prot = ['b','l','d'].filter(x => c.protein?.[x]).length;
     return `<button class="card flat habits" data-act="foodDay" data-d="${ds}" style="text-align:left"><div class="row between"><span class="label">Daily check-in</span><span class="link">Edit</span></div>
-      <div class="meta"><span class="mono">Food ${esc(c.rating ?? '-')}/5</span><span class="mono">Sleep ${esc(c.sleep ?? '-')} h</span><span>${c.alcohol ? 'Alcohol' : 'No alcohol'}</span></div></button>`;
+      <div class="meta"><span class="mono">Food ${esc(c.rating ?? '-')}/5</span>${mealsSummary(c)}<span class="mono">Sleep ${esc(c.sleep ?? '-')} h</span><span>${c.alcohol ? 'Alcohol' : 'No alcohol'}</span></div></button>`;
   }
   return `<div class="card flat habits"><div class="row between"><div><span class="label">Daily check-in</span><p class="small muted">Sleep, food, water, alcohol. 20 seconds.</p></div></div><button class="btn secondary" data-act="foodDay" data-d="${ds}">Check in</button></div>`;
 }
@@ -1186,9 +1193,20 @@ function renderFood() {
     <div class="stat"><b style="color:var(--leaf)">${n ? (rs / n).toFixed(1) : '-'}</b><span>Food rating</span></div>
     <div class="stat"><b style="color:var(--sleep)">${sn ? (sleep / sn).toFixed(1) : '-'}</b><span>Sleep avg (h), ${good} nights 7+</span></div>
     <div class="stat"><b>${dry}<span class="muted" style="font-size:15px">/${n || 0}</span></b><span>Days without alcohol</span></div></div></div>`;
+  out += mealCard();
   out += `<div class="cal-nav"><button data-act="foodMove" data-v="-1" aria-label="Previous month">‹</button><h2>${MON[mo]} ${y}</h2><button data-act="foodMove" data-v="1" aria-label="Next month">›</button></div>${grid}`;
   out += `<div class="legend"><span><span class="rate mono" style="width:16px;height:16px;border-radius:5px;display:inline-grid;place-items:center;font-size:10px;background:color-mix(in srgb,var(--leaf) 70%,var(--surface2))">5</span>Food rating 1 to 5</span><span class="mono" style="color:var(--sleep);font-weight:700">7h</span><span>sleep, highlighted at 7+</span></div>`;
   return out + `</div>`;
+}
+
+function mealsTxt(c) { const m = c.meals || {}; const parts = MEALS.filter(([k]) => m[k]).map(([k, l]) => `${l.toLowerCase()} ${m[k]}`); return parts.length ? ', meals: ' + parts.join(', ') : ''; }
+function mealsSummary(c) { const m = c.meals || {}, n = MEALS.filter(([k]) => m[k]).length; if (!n) return ''; const g = MEALS.filter(([k]) => m[k] === 'good').length; return `<span class="mono">Meals ${g}/${n} good</span>`; }
+function mealCard() {
+  const t = today();
+  const rows = MEALS.map(([k, l]) => { let g = 0, sk = 0, j = 0; for (let i = 0; i < 30; i++) { const v = S.checkins[addDays(t, -i)]?.meals?.[k]; if (v === 'good') g++; else if (v === 'skipped') sk++; else if (v === 'takeout') j++; } return { l, g, sk, j, bad: sk + j, n: g + sk + j }; });
+  if (!rows.some(r => r.n)) return `<div class="card flat"><span class="label">Meals, last 30 days</span><p class="small muted">Mark each meal in the check-in as good, skipped or takeout. This shows which meal you struggle with most.</p></div>`;
+  const worst = rows.filter(r => r.bad).sort((a, b) => b.bad - a.bad)[0];
+  return `<div class="card"><span class="label">Meals, last 30 days</span><table class="ptable"><thead><tr><th>Meal</th><th>Good</th><th>Skipped</th><th>Takeout</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.l)}</td><td>${r.g}</td><td>${r.sk}</td><td>${r.j}</td></tr>`).join('')}</tbody></table>${worst ? `<p class="small">Hardest meal: <b>${esc(worst.l)}</b>, ${worst.sk} skipped and ${worst.j} takeout.</p>` : '<p class="small">No skipped or takeout meals in 30 days.</p>'}</div>`;
 }
 
 /* ---- Archive ---- */
@@ -1302,6 +1320,7 @@ function ciSheet(sh) {
   const d = sh.d;
   return `<h2>Check-in · ${esc(shortDate(sh.date))}</h2>
     <div class="section"><span class="label">How well did you eat today</span><div class="seg" style="--n:5">${[[1,'Bad'],[2,'Poor'],[3,'OK'],[4,'Good'],[5,'Great']].map(([n, l]) => `<button class="chip" data-act="ciSet" data-k="rating" data-v="${n}" ${press(d.rating === n)}><b>${n}</b><span>${l}</span></button>`).join('')}</div><p class="small muted">Your gut feeling about the whole day: real meals, veg, protein, not too much junk or snacking. No counting.</p></div>
+    <div class="section"><span class="label">Each meal</span>${MEALS.map(([k, l]) => `<div class="mealrow"><span class="small">${l}</span><div class="toggle3">${MEAL_ST.map(([v, t]) => `<button class="chip" data-act="ciMeal" data-k="${k}" data-v="${v}" ${press(d.meals?.[k] === v)}>${t}</button>`).join('')}</div></div>`).join('')}<p class="small muted">Tap again to clear. Leave a meal blank if it was not part of the day.</p></div>
     <div class="section"><span class="label">Water</span><div class="toggle3">${['Under 1 L','1 to 2 L','2 L+'].map(l => `<button class="chip" data-act="ciSet" data-k="water" data-v="${esc(l)}" ${press(d.water === l)}>${l}</button>`).join('')}</div></div>
     <div class="section"><span class="label">Alcohol</span><div class="toggle2"><button class="chip" data-act="ciSet" data-k="alcohol" data-v="0" ${press(d.alcohol === false)}>No</button><button class="chip" data-act="ciSet" data-k="alcohol" data-v="1" ${press(d.alcohol === true)}>Yes</button></div></div>
     <div class="section"><span class="label">Sleep last night (target 7+)</span><div class="row"><div class="stepper"><button data-act="ciSleep" data-v="-0.5" aria-label="Less sleep">−</button><b style="min-width:64px;font-size:20px">${esc(d.sleep.toFixed(1))} h</b><button data-act="ciSleep" data-v="0.5" aria-label="More sleep">+</button></div><span class="small ${d.sleep >= 7 ? '' : 'muted'}" style="${d.sleep >= 7 ? 'color:var(--opt)' : ''}">${d.sleep >= 7 ? 'On target' : 'Under 7'}</span></div></div>
@@ -1442,14 +1461,16 @@ const H = {
   foodDay: el => {
     const d = el.dataset.d, c = S.checkins[d];
     S.sheet = { type: 'ci', date: d, d: c ? { rating: c.rating ?? null, protein: { b: !!c.protein?.b, l: !!c.protein?.l, d: !!c.protein?.d }, water: c.water || null, alcohol: c.alcohol ?? null, sleep: c.sleep ?? 7, note: c.note || '' } : { rating: null, protein: { b: false, l: false, d: false }, water: null, alcohol: null, sleep: 7, note: '' } };
+    S.sheet.d.meals = { ...(c?.meals || {}) };
     render();
   },
+  ciMeal: el => { const m = S.sheet.d.meals = S.sheet.d.meals || {}, k = el.dataset.k, v = el.dataset.v; if (m[k] === v) delete m[k]; else m[k] = v; renderSheet(); },
   ciSet: el => { const k = el.dataset.k, v = el.dataset.v, d = S.sheet.d; d[k] = k === 'rating' ? num(v) : k === 'alcohol' ? v === '1' : v; renderSheet(); },
   ciProt: el => { const p = S.sheet.d.protein; p[el.dataset.v] = !p[el.dataset.v]; renderSheet(); },
   ciSleep: el => { const d = S.sheet.d; d.sleep = Math.max(0, Math.min(14, d.sleep + num(el.dataset.v))); renderSheet(); },
   saveCi: () => {
     const sh = S.sheet, d = sh.d;
-    put('checkins/' + sh.date, { date: sh.date, rating: d.rating, water: d.water, alcohol: d.alcohol, sleep: d.sleep, note: clean(d.note, 300), updatedAt: new Date().toISOString() });
+    put('checkins/' + sh.date, { date: sh.date, rating: d.rating, meals: d.meals || {}, water: d.water, alcohol: d.alcohol, sleep: d.sleep, note: clean(d.note, 300), updatedAt: new Date().toISOString() });
     S.sheet = null; toast('Check-in saved.'); render();
   },
   toughDay: el => { put('settings/main', { ...clone(settings()), toughDay: el.dataset.v }); render(); },
