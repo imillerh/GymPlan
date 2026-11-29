@@ -574,7 +574,7 @@ function effSlot(ds) {
     if (b.kind !== 'rest' || ds < startDate()) return b;
     if (dow(ds) >= 5) {
       const p = partner(ds);
-      if (p < ds && baseSlot(p).kind === 'tough' && !isDone(p) && p >= startDate()) return { ...baseSlot(p), label: 'The tough one (moved from Saturday)', moved: true };
+      if (p < ds && p < today() && baseSlot(p).kind === 'tough' && !isDone(p) && p >= startDate()) return { ...baseSlot(p), label: 'The tough one (moved from Saturday)', moved: true };
     }
     const y = addDays(ds, -1);
     if (y >= startDate() && dayStatus(y) === 'missed') return MIN_SLOT;
