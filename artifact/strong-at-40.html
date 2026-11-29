@@ -1088,7 +1088,7 @@ function checkinCard(ds) {
     return `<button class="card flat habits" data-act="foodDay" data-d="${ds}" style="text-align:left"><div class="row between" style="width:100%"><span class="label">Daily check-in</span><span class="link">Edit</span></div>
       <div class="ci-grid">
         <div class="ci-t"><b style="color:var(--leaf)">${c.rating ? esc(c.rating) + '<small>/5</small>' : '-'}</b><span>Eating<br>${esc(word)}</span></div>
-        <div class="ci-t"><div class="mdots">${MEALS.map(([k]) => `<i class="${esc(m[k] || '')}"></i>`).join('')}</div><span>Meals<br>${nm ? `${ng}/${nm} good` : 'Not logged'}</span></div>
+        <div class="ci-t"><div class="mdots">${MEALS.map(([k]) => `<i class="${esc(m[k] || '')}"></i>`).join('')}</div><span>Meals<br>${nm ? `${ng}/5 good${nm < 5 ? `, ${5 - nm} to log` : ''}` : 'Not logged'}</span></div>
         <div class="ci-t"><b style="color:${c.sleep >= 7 ? 'var(--sleep)' : 'var(--text)'}">${c.sleep != null ? esc(c.sleep) + '<small>h</small>' : '-'}</b><span>Sleep<br>${c.sleep == null ? 'Not logged' : c.sleep >= 7 ? 'On target' : 'Under 7'}</span></div>
         <div class="ci-t"><b style="color:${c.alcohol ? 'var(--miss)' : 'var(--text)'}">${c.alcohol == null ? '-' : c.alcohol ? 'Yes' : 'No'}</b><span>Alcohol<br>${c.water ? 'Water ' + esc({ 'Under 1 L': '<1 L', '1 to 2 L': '1-2 L' }[c.water] || c.water) : '&nbsp;'}</span></div>
       </div></button>`;
