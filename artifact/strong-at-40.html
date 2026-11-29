@@ -734,7 +734,7 @@ Planned slot today: ${sl.label} (default ${sl.def}${sl.fb ? '; Plan B ' + sl.fb 
 Sessions done this week so far: ${weekCount(ds)} of 6.
 Tomorrow's plan: ${effSlot(addDays(ds, 1)).label} (${effSlot(addDays(ds, 1)).def}).
 Strength rotation: ${(() => { const l = lastFocus(ds); return l ? `last gym strength was ${l.focus.toUpperCase()} on ${l.date}` : 'no strength session logged yet'; })()}; days since each group was last loaded (strength, CrossFit or rides): ${FOCI.map(x => `${x} ${daysSince(ds, x) < 99 ? daysSince(ds, x) : '14+'}`).join(', ')}.${testDue(ds) ? '\nProgress marker test is due around now (separate from the session, do not schedule maxes inside it).' : ''}
-${showsFocus(f) && FOCI.includes(f.focus) ? `He CHOSE today's muscle group: ${f.focus.toUpperCase()}. Build the strength part around it (adapt to the place) and set focus to it.\n` : showsFocus(f) && f.focus === 'any' ? 'He asked for no split today: a balanced full body session is fine, still complementing recent days.\n' : ''}Where he is: ${PLACE_LABEL[f.place] || f.place}. Time available: ${f.minutes} minutes in total. Energy: ${f.energy}/5. Sore: ${f.sore?.length ? f.sore.join(', ') : 'nothing'}.${f.note ? '\nHis note: ' + f.note : ''}
+${showsFocus(f) && FOCI.includes(f.focus) ? `He CHOSE today's muscle group: ${f.focus.toUpperCase()}. Build the strength part around it (adapt to the place) and set focus to it.\n` : showsFocus(f) && f.focus === 'any' ? 'He CHOSE a FULL BODY session today: one main lift each for legs, push and pull, plus core if time allows. Moderate loads since every group is hit. Still complement recent days and keep the deadlift conservative. Set focus to null.\n' : ''}Where he is: ${PLACE_LABEL[f.place] || f.place}. Time available: ${f.minutes} minutes in total. Energy: ${f.energy}/5. Sore: ${f.sore?.length ? f.sore.join(', ') : 'nothing'}.${f.note ? '\nHis note: ' + f.note : ''}
 
 LAST 14 DAYS (newest first)
 ${historyTxt(ds)}
@@ -888,7 +888,7 @@ async function planDay(ds = today()) {
   try {
     const raw = await sample.json(planPrompt(ds, f), { signal: ctl.signal, cache: false });
     const plan = normalizePlan(raw);
-    put('sessions/' + ds, { date: ds, status: 'planned', kind: plan.kind, place: f.place, minutesAvail: f.minutes, energy: f.energy, sore: f.sore, ctxNote: f.note, plan, chat: [], source: 'claude', createdAt: new Date().toISOString() });
+    put('sessions/' + ds, { date: ds, status: 'planned', kind: plan.kind, place: f.place, minutesAvail: f.minutes, energy: f.energy, sore: f.sore, ctxNote: f.note, plan, chat: [], source: 'claude', ...(showsFocus(f) && f.focus === 'any' ? { hit: ['Full body'] } : {}), createdAt: new Date().toISOString() });
     S.form = null; S.forceForm = false;
     if (ds !== today()) S.view = { type: 'session', date: ds };
   } catch (e) { if (e && e.code !== 'cancelled') S.planError = errCopy(e); }
@@ -1058,7 +1058,7 @@ function focusPicker(f) {
   const sug = nextFocus(f.date), n = daysSince(f.date, sug);
   return `<div class="section"><span class="label">Muscle group</span>
     <p class="small muted">Up next: <b style="color:var(--text)">${cap(sug)}</b>${n < 99 ? `, last loaded ${n} day${n === 1 ? '' : 's'} ago` : ', not trained in the last 2 weeks'}. Keep it or pick another.</p>
-    <div class="seg" style="--n:4">${[...FOCI, 'any'].map(k => `<button class="chip" data-act="focus" data-v="${k}" ${press(f.focus === k)}><b style="font-family:var(--display);font-size:15px">${k === 'any' ? 'No split' : cap(k)}</b>${k === sug ? '<span>up next</span>' : ''}</button>`).join('')}</div></div>`;
+    <div class="seg" style="--n:4">${[...FOCI, 'any'].map(k => `<button class="chip" data-act="focus" data-v="${k}" ${press(f.focus === k)}><b style="font-family:var(--display);font-size:15px">${k === 'any' ? 'Full body' : cap(k)}</b>${k === sug ? '<span>up next</span>' : ''}</button>`).join('')}</div></div>`;
 }
 function planningCard() {
   return `<div class="card"><div class="row"><div class="spin"></div><div class="grow"><b>Claude is planning your session</b><p class="small muted">Reading your last two weeks. Usually under a minute. <span class="mono" id="plan-secs">0 s</span></p></div></div>
