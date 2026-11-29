@@ -276,12 +276,12 @@ const kindOf = k => KINDS[k] || KINDS.other;
 const BLOCK_COLOR = { warmup: 'var(--amber)', strength: 'var(--strength)', conditioning: 'var(--cond)', class: 'var(--cf)', ride: 'var(--bike)', mobility: 'var(--mobility)', stretch: 'var(--mobility)' };
 
 const DEFAULT_WEEK = [
-  { kind: 'strength', label: 'Strength', def: 'Gym 8:30-9:30', fb: '30 min at home', place: 'gym', min: 60 },
-  { kind: 'crossfit', label: 'CrossFit', def: 'Box 13:15', fb: 'Home conditioning', place: 'box', min: 60 },
-  { kind: 'strength', label: 'Strength', def: 'Gym 8:30-9:30', fb: '30 min at home', place: 'gym', min: 60 },
-  { kind: 'crossfit', label: 'CrossFit', def: 'Box 13:15', fb: 'Home conditioning', place: 'box', min: 60 },
-  { kind: 'mobility', label: 'Mobility + light cardio', def: 'Home or bike', fb: '20 min stretching', place: 'home', min: 30 },
-  { kind: 'tough', label: 'The tough one', def: 'Bike, box or gym, long and hard + long stretch', fb: 'Never skip two weekends in a row', place: 'gym', min: 90 },
+  { kind: 'strength', label: 'Strength', def: 'Gym 8:30-9:30', fb: 'Home: same work and intensity, same time if possible', place: 'gym', min: 60 },
+  { kind: 'crossfit', label: 'CrossFit', def: 'Box 13:15', fb: 'Home: same intensity, same time if possible', place: 'box', min: 60 },
+  { kind: 'strength', label: 'Strength', def: 'Gym 8:30-9:30', fb: 'Home: same work and intensity, same time if possible', place: 'gym', min: 60 },
+  { kind: 'crossfit', label: 'CrossFit', def: 'Box 13:15', fb: 'Home: same intensity, same time if possible', place: 'box', min: 60 },
+  { kind: 'mobility', label: 'Mobility + light cardio', def: 'Home or bike', fb: 'Same work, wherever you are', place: 'home', min: 30 },
+  { kind: 'tough', label: 'The tough one', def: 'Bike, box or gym, long and hard + long stretch', fb: 'Same long, hard session elsewhere', place: 'gym', min: 90 },
   { kind: 'rest', label: 'Rest or easy family movement', def: 'Walk, play, move a bit', fb: '', place: 'home', min: 0 },
 ];
 const MIN_SLOT = { kind: 'minimum', label: 'Never miss twice: minimum session', def: '20 min at home counts as a full win', fb: '', place: 'home', min: 20, required: true };
@@ -469,7 +469,8 @@ const RULES_TXT = `1. The place is flexible, the session is not. Never suggest s
 10. Bike: one block of type "ride" with duration and intensity guidance (conversational pace unless it is the tough day), then the stretch block.
 11. Tough weekend day: long and hard within the limits of the phase, 75-120 minutes, then a long stretch.
 12. Gym strength days are muscle-group sessions, not full body: Push, Pull or Legs. If TODAY says he chose a group, use it, no exceptions. Otherwise pick the one least loaded over the last week, counting CrossFit and rides. 3-4 main lifts in straight sets, optional short core block, then a short conditioning finisher (8-10 min) if time allows. Set "focus" to the one you chose. 
-13. Starting loads: use RECENT LOADS from this app first; if none, use PRIOR LOADS as rule 3 says.`;
+13. Starting loads: use RECENT LOADS from this app first; if none, use PRIOR LOADS as rule 3 says.
+14. Plan B: when he is not at the slot's default place, the session keeps Plan A's purpose. Same muscle group or energy system, same intensity (RPE), and the same duration whenever his time allows. Only swap exercises for what the place has (at home: harder bodyweight variations, tempo, pauses, unilateral work, density). Plan B is never a lighter or shorter version by default. The 20 minute minimum is a separate, last-resort option.`;
 const SCHEMA_TXT = `{"title": short name, max 6 words,
  "kind": one of "strength","crossfit","conditioning","mobility","tough","bike","minimum",
  "focus": for gym strength sessions one of "push","pull","legs", otherwise null,
@@ -704,7 +705,7 @@ function checkinTxt(ds) {
 function contextTxt(ds, f) {
   const wk = weekNo(ds), sl = effSlot(ds);
   const weekday = dow(ds) < 5 ? 'weekday' : 'weekend';
-  const weekPlan = (settings().week || DEFAULT_WEEK).map((w, i) => `${WD[i]}: ${w.label} (default ${w.def}${w.fb ? '; fallback ' + w.fb : ''})`).join('\n');
+  const weekPlan = (settings().week || DEFAULT_WEEK).map((w, i) => `${WD[i]}: ${w.label} (default ${w.def}${w.fb ? '; Plan B ' + w.fb : ''})`).join('\n');
   return `PROFILE
 ${PROFILE}
 
@@ -722,7 +723,7 @@ ${LIBRARY_TXT}
 
 TODAY
 Date: ${ds}, ${WDL[dow(ds)]} (${weekday}). Program week ${wk} (start ${startDate()}). Phase: ${wk <= 4 ? 'HABIT (weeks 1-4), moderate effort only' : 'PROGRESSION (week 5+), progress from the log'}.
-Planned slot today: ${sl.label} (default ${sl.def}${sl.fb ? '; fallback ' + sl.fb : ''}).${slipAlert() && ds === today() ? '\nYesterday was MISSED: today is not optional, keep it doable.' : ''}${ds > today() ? '\nHe is planning this day ahead; today is ' + today() + '. Days between now and then are planned, not done yet.' : ''}
+Planned slot today: ${sl.label} (default ${sl.def}${sl.fb ? '; Plan B ' + sl.fb : ''}).${slipAlert() && ds === today() ? '\nYesterday was MISSED: today is not optional, keep it doable.' : ''}${ds > today() ? '\nHe is planning this day ahead; today is ' + today() + '. Days between now and then are planned, not done yet.' : ''}
 Sessions done this week so far: ${weekCount(ds)} of 6.
 Tomorrow's plan: ${effSlot(addDays(ds, 1)).label} (${effSlot(addDays(ds, 1)).def}).
 Strength rotation: ${(() => { const l = lastFocus(ds); return l ? `last gym strength was ${l.focus.toUpperCase()} on ${l.date}` : 'no strength session logged yet'; })()}; days since each group was last loaded (strength, CrossFit or rides): ${FOCI.map(x => `${x} ${daysSince(ds, x) < 99 ? daysSince(ds, x) : '14+'}`).join(', ')}.${testDue(ds) ? '\nProgress marker test is due around now (separate from the session, do not schedule maxes inside it).' : ''}
@@ -772,7 +773,7 @@ function reviewPrompt(nextMon, draft, request) {
   const t = today(), mo = mondayOf(t);
   const thisWeek = [];
   for (let i = 0; i < 7; i++) { const d = addDays(mo, i), s = S.sessions[d], st = dayStatus(d); thisWeek.push(`${WD[i]} ${d}: ${st.toUpperCase()}${s ? ` ${s.kind || ''} at ${PLACE_LABEL[s.place] || s.place || '?'}${s.rpe ? ', RPE ' + s.rpe : ''}${s.plan?.focus ? ', focus ' + s.plan.focus : ''}${s.note ? ', note: ' + s.note : ''}` : ` (plan: ${effSlot(d).label})`}`); }
-  const weekPlan = (settings().week || DEFAULT_WEEK).map((w, i) => `${WD[i]}: ${w.label} (default ${w.def}${w.fb ? '; fallback ' + w.fb : ''})`).join('\n');
+  const weekPlan = (settings().week || DEFAULT_WEEK).map((w, i) => `${WD[i]}: ${w.label} (default ${w.def}${w.fb ? '; Plan B ' + w.fb : ''})`).join('\n');
   const wk = weekNo(nextMon);
   return `You are Isaac's personal trainer inside his training app. It is his Friday weekly review. Sum up this week and propose next week's sessions and places (week of ${nextMon}, program week ${wk}, ${wk <= 4 ? 'habit phase' : 'progression phase'}).
 
@@ -811,7 +812,7 @@ Reply with only a JSON object, no other text:
  "days": exactly 7 objects, Monday to Sunday: {"kind": one of "strength","crossfit","conditioning","mobility","tough","bike","minimum","rest", "label": max 5 words, "place": one of "gym","home","box","bike","travel", "time": like "8:30" or "", "minutes": number, "note": max 10 words or ""}}
 Write plain, short English. Never use the long dash character.`;
 }
-const FALLBACK = { strength: '30 min at home', crossfit: 'Home conditioning', conditioning: '20 min at home', mobility: '20 min stretching', tough: 'Never skip two weekends in a row', bike: '20 min at home' };
+const FALLBACK = { strength: 'Home: same work and intensity, same time if possible', crossfit: 'Home: same intensity, same time if possible', conditioning: 'Home: same intensity, same time if possible', mobility: 'Same work, wherever you are', tough: 'Same long, hard session elsewhere', bike: 'Turbo trainer at home, same time' };
 function normalizeWeek(raw) {
   const days = Array.isArray(raw?.days) ? raw.days.slice(0, 7) : [];
   if (days.length !== 7) throw { code: 'invalid_json' };
