@@ -181,9 +181,11 @@ input.field::placeholder,textarea.field::placeholder{color:var(--dim)}
 .rpe .chip{min-height:52px;font-family:var(--mono);font-size:18px;font-weight:700}
 .toggle3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .toggle2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.ci-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%}
+.ci-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;width:100%}
+.ci-grid .ci-t{grid-column:span 2}
+.ci-grid .ci-t.wide{grid-column:span 3;flex-direction:row;align-items:center;gap:10px}
 .ci-t{display:flex;flex-direction:column;gap:6px;min-width:0;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:10px 10px 9px}
-.ci-t b{font-family:var(--mono);font-size:20px;font-weight:700;line-height:1;height:22px;display:flex;align-items:center}
+.ci-t b{font-family:var(--mono);font-size:20px;font-weight:700;line-height:1;height:22px;display:flex;align-items:center;white-space:nowrap;flex-shrink:0}
 .ci-t b small{font-size:12px;color:var(--muted);font-weight:500;margin-left:1px}
 .ci-t span{font-size:11px;line-height:1.25;color:var(--muted)}
 .mdots{display:flex;gap:4px;height:22px;align-items:center}
@@ -1090,7 +1092,8 @@ function checkinCard(ds) {
         <div class="ci-t"><b style="color:var(--leaf)">${c.rating ? esc(c.rating) + '<small>/5</small>' : '-'}</b><span>Day<br>${esc(word)}</span></div>
         <div class="ci-t"><div class="mdots">${MEALS.map(([k]) => `<i class="${esc(m[k] || '')}"></i>`).join('')}</div><span>Meals<br>${nm ? `${ng}/5 good${nm < 5 ? `, ${5 - nm} to log` : ''}` : 'Not logged'}</span></div>
         <div class="ci-t"><b style="color:${c.sleep >= 7 ? 'var(--sleep)' : 'var(--text)'}">${c.sleep != null ? esc(c.sleep) + '<small>h</small>' : '-'}</b><span>Sleep<br>${c.sleep == null ? 'Not logged' : c.sleep >= 7 ? 'On target' : 'Under 7'}</span></div>
-        <div class="ci-t"><b style="color:${c.alcohol ? 'var(--miss)' : 'var(--text)'}">${c.alcohol == null ? '-' : c.alcohol ? 'Yes' : 'No'}</b><span>Alcohol<br>${c.water ? 'Water ' + esc({ 'Under 1 L': '<1 L', '1 to 2 L': '1-2 L' }[c.water] || c.water) : '&nbsp;'}</span></div>
+        <div class="ci-t wide"><b style="color:${c.water === '2 L+' ? 'var(--water)' : c.water === 'Under 1 L' ? 'var(--amber)' : 'var(--text)'}">${c.water ? esc({ 'Under 1 L': '<1 L', '1 to 2 L': '1-2 L' }[c.water] || c.water) : '-'}</b><span>Water<br>${c.water === '2 L+' ? 'Great' : c.water === '1 to 2 L' ? 'OK, more is better' : c.water ? 'Low, drink more' : 'Not logged'}</span></div>
+        <div class="ci-t wide"><b style="color:${c.alcohol === false ? 'var(--leaf)' : c.alcohol ? 'var(--miss)' : 'var(--text)'}">${c.alcohol == null ? '-' : c.alcohol ? 'Yes' : 'None'}</b><span>Alcohol<br>${c.alcohol === false ? 'Alcohol-free day' : c.alcohol ? 'Had a drink' : 'Not logged'}</span></div>
       </div></button>`;
   }
   return `<div class="card flat habits"><div class="row between"><div><span class="label">Daily check-in</span><p class="small muted">Sleep, food, water, alcohol. 20 seconds.</p></div></div><button class="btn secondary" data-act="foodDay" data-d="${ds}">Check in</button></div>`;
