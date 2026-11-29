@@ -1100,7 +1100,7 @@ function checkinCard(ds) {
 }
 
 /* ---- Session log ---- */
-function fmtTarget(x) { return [x.sets ? `${x.sets} × ${x.reps}` : x.reps, x.load, x.rest ? `rest ${x.rest}` : ''].filter(Boolean).join(' · '); }
+function fmtTarget(x) { return [x.sets ? `${x.sets} × ${x.reps}` : x.reps, String(x.load || '').replace(/\bBW\b/g, 'bodyweight'), x.rest ? `rest ${x.rest}` : ''].filter(Boolean).join(' · '); }
 function renderSession(ds, inline) {
   const s = S.sessions[ds], p = s.plan || { blocks: [] }, done = s.status === 'done';
   const editing = S.editing && S.editing.date === ds;
