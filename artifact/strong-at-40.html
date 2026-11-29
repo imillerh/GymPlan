@@ -675,7 +675,8 @@ function historyTxt(ds, days = 14) {
     if (st === 'none' && !s) continue;
     if (s && s.status === 'done') {
       lines.push(`${d} ${WD[dow(d)]}: DONE ${s.kind || ''} at ${PLACE_LABEL[s.place] || s.place || '?'}, ${s.actualMinutes || s.plan?.minutes || '?'} min, RPE ${s.rpe ?? '?'}${s.moreInTank === true ? ', could have done more' : s.moreInTank === false ? ', nothing left' : ''}${s.energy ? ', energy before ' + s.energy + '/5' : ''}${s.sore?.length ? ', sore before: ' + s.sore.join('/') : ''}${s.plan?.focus ? ', focus ' + s.plan.focus : ''}${s.hit?.length ? ', loaded: ' + s.hit.join('/') : ''}. ${s.plan?.title ? '"' + s.plan.title + '". ' : ''}${workSummary(s)}${s.note ? ' Note: ' + s.note : ''}`);
-    } else lines.push(`${d} ${WD[dow(d)]}: ${st.toUpperCase()} (was: ${effSlot(d).label})`);
+    } else if (s && s.plan && d >= today()) lines.push(`${d} ${WD[dow(d)]}: PLANNED (not done yet) "${s.plan.title}"${s.plan.focus ? ', focus ' + s.plan.focus : ''}`);
+    else lines.push(`${d} ${WD[dow(d)]}: ${st.toUpperCase()} (was: ${effSlot(d).label})`);
   }
   return lines.join('\n') || 'Nothing logged yet. This is the start of the program.';
 }
@@ -721,7 +722,7 @@ ${LIBRARY_TXT}
 
 TODAY
 Date: ${ds}, ${WDL[dow(ds)]} (${weekday}). Program week ${wk} (start ${startDate()}). Phase: ${wk <= 4 ? 'HABIT (weeks 1-4), moderate effort only' : 'PROGRESSION (week 5+), progress from the log'}.
-Planned slot today: ${sl.label} (default ${sl.def}${sl.fb ? '; fallback ' + sl.fb : ''}).${slipAlert() ? '\nYesterday was MISSED: today is not optional, keep it doable.' : ''}
+Planned slot today: ${sl.label} (default ${sl.def}${sl.fb ? '; fallback ' + sl.fb : ''}).${slipAlert() && ds === today() ? '\nYesterday was MISSED: today is not optional, keep it doable.' : ''}${ds > today() ? '\nHe is planning this day ahead; today is ' + today() + '. Days between now and then are planned, not done yet.' : ''}
 Sessions done this week so far: ${weekCount(ds)} of 6.
 Tomorrow's plan: ${effSlot(addDays(ds, 1)).label} (${effSlot(addDays(ds, 1)).def}).
 Strength rotation: ${(() => { const l = lastFocus(ds); return l ? `last gym strength was ${l.focus.toUpperCase()} on ${l.date}` : 'no strength session logged yet'; })()}; days since each group was last loaded (strength, CrossFit or rides): ${FOCI.map(x => `${x} ${daysSince(ds, x) < 99 ? daysSince(ds, x) : '14+'}`).join(', ')}.${testDue(ds) ? '\nProgress marker test is due around now (separate from the session, do not schedule maxes inside it).' : ''}
@@ -871,8 +872,8 @@ function newForm(ds = today()) {
   const sl = effSlot(ds);
   return { date: ds, place: sl.place || 'gym', minutes: sl.kind === 'rest' ? 30 : (MINUTES.includes(sl.min) ? sl.min : 45), energy: 3, sore: [], note: '', focus: nextFocus(ds) };
 }
-async function planToday() {
-  const ds = today(), f = S.form || newForm(ds);
+async function planDay(ds = today()) {
+  const f = S.form && S.form.date === ds ? S.form : newForm(ds);
   if (!sample) { S.planError = 'Claude is not available in this view. Use the minimum session or a saved session.'; render(); return; }
   const ctl = new AbortController();
   S.planning = { date: ds, start: Date.now(), ctl }; S.planError = ''; render();
@@ -881,6 +882,7 @@ async function planToday() {
     const plan = normalizePlan(raw);
     put('sessions/' + ds, { date: ds, status: 'planned', kind: plan.kind, place: f.place, minutesAvail: f.minutes, energy: f.energy, sore: f.sore, ctxNote: f.note, plan, chat: [], source: 'claude', createdAt: new Date().toISOString() });
     S.form = null; S.forceForm = false;
+    if (ds !== today()) S.view = { type: 'session', date: ds };
   } catch (e) { if (e && e.code !== 'cancelled') S.planError = errCopy(e); }
   finally { S.planning = null; render(); }
 }
@@ -970,6 +972,7 @@ function render() {
   $('#sub').textContent = S.settings ? (today() < startDate() ? `Starts ${shortDate(startDate())}` : `Week ${wk} · ${wk <= 4 ? 'Habit phase' : 'Progression'}`) : 'Setting up';
   let html = '';
   if (S.view?.type === 'session') html = renderSessionPage(S.view.date);
+  else if (S.view?.type === 'plan') html = renderPlanPage(S.view.date);
   else if (S.tab === 'today') html = renderToday();
   else if (S.tab === 'calendar') html = renderCalendar();
   else if (S.tab === 'food') html = renderFood();
@@ -999,7 +1002,7 @@ function renderToday() {
   if (weekendAlert() && !s && dow(ds) >= 5) out += `<div class="card warn"><b>Last weekend's tough day was missed.</b><p class="small">Never two weekends in a row. Do the tough one today or tomorrow.</p></div>`;
   const due = testDue(ds);
   if (due) out += `<div class="card"><span class="label">${due === 'base' ? 'Baseline week' : 'Retest due'}</span><p class="small">${due === 'base' ? 'Take your starting markers once this week. Five minutes, any rest moment.' : `Time for the ${esc(TEST_LABEL[due])} retest. Same conditions as the baseline.`}</p><button class="btn secondary" data-act="testNew" data-v="${due}">Log ${esc(TEST_LABEL[due].toLowerCase())} markers</button></div>`;
-  if (S.planning) out += planningCard();
+  if (S.planning && S.planning.date === ds) out += planningCard();
   else if (s && s.status !== 'done') out += renderSession(ds, true);
   else if (s && s.status === 'done') out += doneCard(ds);
   else if (sl.kind === 'rest' && !S.forceForm) out += restCard();
@@ -1027,19 +1030,20 @@ function restCard() {
   return `<div class="card"><span class="label">Rest day</span><p>Easy movement with the family: a walk, the park, a bike ride with the kids. Then a few minutes of stretching if you like.</p>
     <div class="btn-row"><button class="btn secondary" data-act="forceForm">Train anyway</button><button class="btn secondary" data-act="quickLog" data-d="${today()}">Log activity</button></div></div>`;
 }
-function planForm() {
-  const f = S.form || (S.form = newForm());
-  return `<div class="card"><div class="row between"><h2 style="font-size:18px">Plan today's session</h2></div>
-    <div class="section"><span class="label">Where are you</span><div class="chips">${PLACES.map(([k, l]) => `<button class="chip" data-act="place" data-v="${k}" ${press(f.place === k)}>${l}</button>`).join('')}</div></div>
+function planForm(ds = today()) {
+  if (!S.form || S.form.date !== ds) S.form = newForm(ds);
+  const f = S.form, ahead = ds !== today();
+  return `<div class="card"><div class="row between"><h2 style="font-size:18px">${ahead ? 'Plan ' + esc(fmtDate(ds)) : "Plan today's session"}</h2></div>
+    <div class="section"><span class="label">${ahead ? 'Where will you be' : 'Where are you'}</span><div class="chips">${PLACES.map(([k, l]) => `<button class="chip" data-act="place" data-v="${k}" ${press(f.place === k)}>${l}</button>`).join('')}</div></div>
     ${showsFocus(f) ? focusPicker(f) : ''}
     <div class="section"><span class="label">Time available (min)</span><div class="seg" style="--n:5">${MINUTES.map(n => `<button class="chip" data-act="mins" data-v="${n}" ${press(f.minutes === n)}><b>${n}</b></button>`).join('')}</div></div>
     <div class="section"><span class="label">Energy</span><div class="seg" style="--n:5">${ENERGY.map(([n, l]) => `<button class="chip" data-act="energy" data-v="${n}" ${press(f.energy === n)}><b>${n}</b><span>${l}</span></button>`).join('')}</div></div>
     <div class="section"><span class="label">Anything sore</span><div class="chips"><button class="chip" data-act="sore" data-v="none" ${press(!f.sore.length)}>Nothing</button>${SORE.map(x => `<button class="chip" data-act="sore" data-v="${esc(x)}" ${press(f.sore.includes(x))}>${esc(x)}</button>`).join('')}</div></div>
     <div class="section"><label class="label" for="plan-note">Anything else (optional)</label><input class="field" id="plan-note" data-bind="formNote" placeholder="Slept badly, gym is packed, only a hotel room…" value="${esc(f.note)}"></div>
     ${S.planError ? `<p class="small" style="color:var(--err)">${esc(S.planError)}</p>` : ''}
-    <button class="btn" data-act="plan">Plan my session</button>
-    <div class="btn-row"><button class="btn secondary" data-act="minimum" data-d="${today()}">Minimum (20 min)</button><button class="btn secondary" data-act="templates">Saved sessions</button></div>
-    <button class="btn ghost" data-act="quickLog" data-d="${today()}">I already trained, log it</button></div>`;
+    <button class="btn" data-act="plan" data-d="${ds}">${ahead ? 'Plan this day' : 'Plan my session'}</button>
+    <div class="btn-row"><button class="btn secondary" data-act="minimum" data-d="${ds}">Minimum (20 min)</button><button class="btn secondary" data-act="tplFor" data-d="${ds}">Saved sessions</button></div>
+    ${ahead ? '' : `<button class="btn ghost" data-act="quickLog" data-d="${today()}">I already trained, log it</button>`}</div>`;
 }
 function showsFocus(f) { return !!f.date && ['gym', 'home', 'travel'].includes(f.place) && !['crossfit', 'tough', 'mobility', 'minimum'].includes(effSlot(f.date).kind); }
 function focusPicker(f) {
@@ -1079,7 +1083,7 @@ function renderSession(ds, inline) {
     <div class="meta"><span>${esc(PLACE_LABEL[s.place] || s.place || '')}</span><span class="mono">${esc(p.minutes)} min</span>${s.energy ? `<span>Energy ${esc(s.energy)}/5</span>` : ''}${s.sore?.length ? `<span>Sore: ${esc(s.sore.join(', '))}</span>` : ''}</div>
     ${p.summary ? `<p class="small muted">${esc(p.summary)}</p>` : ''}${p.coachNote ? `<p class="reply">${esc(p.coachNote)}</p>` : ''}</div>`;
   if (!done) {
-    if (s.status === 'planned') out += `<button class="btn" data-act="start" data-d="${ds}">Start session</button>`;
+    if (s.status === 'planned' && ds <= today()) out += `<button class="btn" data-act="start" data-d="${ds}">Start session</button>`;
     const last = (s.chat || []).filter(c => c.role === 'assistant').slice(-1)[0];
     out += `<div class="card chat"><span class="label">Change it</span>
       ${last ? `<p class="reply">${esc(last.text)}</p>` : ''}
@@ -1127,6 +1131,13 @@ function renderSessionPage(ds) {
   const head = `<div class="row" style="padding-block:6px 10px"><button class="link" data-act="back">‹ Back</button><span class="grow"></span><span class="small muted">${esc(fmtDate(ds))}</span></div>`;
   if (!s) return head + `<div class="card"><p>Nothing logged on this day.</p></div>`;
   return head + renderSession(ds, false);
+}
+
+function renderPlanPage(ds) {
+  const head = `<div class="row" style="padding-block:6px 10px"><button class="link" data-act="back">‹ Back</button><span class="grow"></span><span class="small muted">Planning ahead</span></div>`;
+  if (S.sessions[ds]) return head + renderSession(ds, false);
+  const sl = effSlot(ds);
+  return head + `<div class="stack"><div class="slot"><span class="label">Plan ahead</span><div class="hero-date">${esc(fmtDate(ds))}</div><div class="row wrap" style="gap:8px"><span class="kind" ${kindStyle(sl.kind)}>${esc(sl.label)}</span><span class="small muted">${esc(sl.def)}</span></div></div>${S.planning && S.planning.date === ds ? planningCard() : planForm(ds)}<p class="small muted">The plan waits on that day. When it comes, you can still adjust it with "Change it" to how you feel.</p></div>`;
 }
 
 /* ---- Training calendar ---- */
@@ -1303,6 +1314,7 @@ function daySheet(sh) {
   let out = `<h2>${esc(fmtDate(d))}</h2><div class="row wrap" style="gap:8px"><span class="kind" ${kindStyle(s?.kind || sl.kind)}>${esc(stTxt)}</span><span class="small muted">Plan: ${esc(sl.label)}</span></div>`;
   if (s) out += `<div class="card"><b>${esc(s.plan?.title || kindOf(s.kind).label)}</b><div class="meta"><span>${esc(PLACE_LABEL[s.place] || '')}</span><span class="mono">${esc(s.actualMinutes || s.plan?.minutes || '?')} min</span>${s.rpe ? `<span class="mono">RPE ${esc(s.rpe)}</span>` : ''}</div><button class="btn secondary" data-act="openSession" data-d="${d}">Open</button></div>`;
   if (d === today() && !s) out += `<button class="btn" data-act="tab" data-v="today">Plan today</button>`;
+  if (d > today() && d <= addDays(today(), 7) && !s) out += `<button class="btn" data-act="planAhead" data-d="${d}">Plan this day ahead</button>`;
   if (d <= today() && !isDone(d)) out += `<button class="btn ${d === today() && !s ? 'secondary' : ''}" data-act="quickLog" data-d="${d}">Log what I did</button>`;
   if (d < today() && !s) out += `<button class="btn ghost" data-act="tplFor" data-d="${d}">Log a saved session</button>`;
   return out;
@@ -1376,7 +1388,8 @@ const H = {
   focus: el => { S.form.focus = el.dataset.v; render(); },
   energy: el => { S.form.energy = num(el.dataset.v); render(); },
   sore: el => { const v = el.dataset.v, f = S.form; if (v === 'none') f.sore = []; else f.sore = f.sore.includes(v) ? f.sore.filter(x => x !== v) : [...f.sore, v]; render(); },
-  plan: () => planToday(),
+  plan: el => planDay(el.dataset.d || today()),
+  planAhead: el => { const d = el.dataset.d; S.sheet = null; S.form = newForm(d); S.view = { type: 'plan', date: d }; render(); window.scrollTo(0, 0); },
   cancelPlan: () => S.planning?.ctl.abort(),
   cancelEdit: () => S.editing?.ctl.abort(),
   forceForm: () => { S.forceForm = true; S.form = newForm(); render(); },
@@ -1411,7 +1424,7 @@ const H = {
   discard: el => {
     const d = el.dataset.d;
     if (S.confirm !== 'discard' + d) { S.confirm = 'discard' + d; render(); setTimeout(() => { if (S.confirm === 'discard' + d) { S.confirm = null; render(); } }, 4000); return; }
-    S.confirm = null; put('sessions/' + d, null); S.view = null; S.form = newForm(); S.forceForm = true; render();
+    S.confirm = null; put('sessions/' + d, null); S.view = d === today() ? null : { type: 'plan', date: d }; S.form = newForm(d); S.forceForm = d === today(); render();
   },
   timer: el => startTimer(num(el.dataset.v)),
   timerStop: () => stopTimer(),
