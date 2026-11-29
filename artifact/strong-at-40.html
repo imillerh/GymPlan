@@ -181,6 +181,14 @@ input.field::placeholder,textarea.field::placeholder{color:var(--dim)}
 .rpe .chip{min-height:52px;font-family:var(--mono);font-size:18px;font-weight:700}
 .toggle3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .toggle2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.ci-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%}
+.ci-t{display:flex;flex-direction:column;gap:6px;min-width:0;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:10px 10px 9px}
+.ci-t b{font-family:var(--mono);font-size:20px;font-weight:700;line-height:1;height:22px;display:flex;align-items:center}
+.ci-t b small{font-size:12px;color:var(--muted);font-weight:500;margin-left:1px}
+.ci-t span{font-size:11px;line-height:1.25;color:var(--muted)}
+.mdots{display:flex;gap:4px;height:22px;align-items:center}
+.mdots i{width:9px;height:9px;border-radius:50%;background:var(--border)}
+.mdots i.good{background:var(--leaf)} .mdots i.skipped{background:var(--amber)} .mdots i.takeout{background:var(--miss)}
 .mealrow{display:grid;grid-template-columns:96px 1fr;gap:8px;align-items:center}
 .mealrow .chip{min-height:44px;padding:0 4px;font-size:14px}
 .mealrow .chip[data-v="skipped"][aria-pressed="true"]{border-color:var(--amber);background:color-mix(in srgb,var(--amber) 18%,var(--surface2))}
@@ -1075,8 +1083,15 @@ function checkinCard(ds) {
   const c = S.checkins[ds];
   if (c) {
     const prot = ['b','l','d'].filter(x => c.protein?.[x]).length;
-    return `<button class="card flat habits" data-act="foodDay" data-d="${ds}" style="text-align:left"><div class="row between"><span class="label">Daily check-in</span><span class="link">Edit</span></div>
-      <div class="meta"><span class="mono">Food ${esc(c.rating ?? '-')}/5</span>${mealsSummary(c)}<span class="mono">Sleep ${esc(c.sleep ?? '-')} h</span><span>${c.alcohol ? 'Alcohol' : 'No alcohol'}</span></div></button>`;
+    const m = c.meals || {}, nm = MEALS.filter(([k]) => m[k]).length, ng = MEALS.filter(([k]) => m[k] === 'good').length;
+    const word = ['', 'Bad', 'Poor', 'OK', 'Good', 'Great'][c.rating] || 'Not rated';
+    return `<button class="card flat habits" data-act="foodDay" data-d="${ds}" style="text-align:left"><div class="row between" style="width:100%"><span class="label">Daily check-in</span><span class="link">Edit</span></div>
+      <div class="ci-grid">
+        <div class="ci-t"><b style="color:var(--leaf)">${c.rating ? esc(c.rating) + '<small>/5</small>' : '-'}</b><span>Eating<br>${esc(word)}</span></div>
+        <div class="ci-t"><div class="mdots">${MEALS.map(([k]) => `<i class="${esc(m[k] || '')}"></i>`).join('')}</div><span>Meals<br>${nm ? `${ng}/${nm} good` : 'Not logged'}</span></div>
+        <div class="ci-t"><b style="color:${c.sleep >= 7 ? 'var(--sleep)' : 'var(--text)'}">${c.sleep != null ? esc(c.sleep) + '<small>h</small>' : '-'}</b><span>Sleep<br>${c.sleep == null ? 'Not logged' : c.sleep >= 7 ? 'On target' : 'Under 7'}</span></div>
+        <div class="ci-t"><b style="color:${c.alcohol ? 'var(--miss)' : 'var(--text)'}">${c.alcohol == null ? '-' : c.alcohol ? 'Yes' : 'No'}</b><span>Alcohol<br>${c.water ? 'Water ' + esc({ 'Under 1 L': '<1 L', '1 to 2 L': '1-2 L' }[c.water] || c.water) : '&nbsp;'}</span></div>
+      </div></button>`;
   }
   return `<div class="card flat habits"><div class="row between"><div><span class="label">Daily check-in</span><p class="small muted">Sleep, food, water, alcohol. 20 seconds.</p></div></div><button class="btn secondary" data-act="foodDay" data-d="${ds}">Check in</button></div>`;
 }
