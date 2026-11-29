@@ -52,6 +52,9 @@ p{margin:0}
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:12px;margin-bottom:4px;border-bottom:1px solid var(--line)}
 .brand{font-weight:700;font-size:17px;letter-spacing:-.01em}
 .brand small{display:block;font-weight:500;font-size:12px;color:var(--muted);letter-spacing:0}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.logo{display:block;flex-shrink:0;width:34px;height:34px}
+.logo svg{display:block}
 .sync{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap}
 .sync i{width:8px;height:8px;border-radius:50%;background:var(--dim);display:inline-block}
 .sync.ok i{background:var(--opt)} .sync.busy i{background:var(--amber)} .sync.off i{background:var(--cond)}
@@ -228,7 +231,7 @@ input.field::placeholder,textarea.field::placeholder{color:var(--dim)}
 
 <div class="app" id="app">
   <header class="top">
-    <div class="brand"><span style="color:var(--orange)">●</span> Ironclad<small id="sub">Loading your training</small></div>
+    <div class="brand" aria-label="Ironclad"><span class="logo" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" rx="10" fill="var(--orange)"/><path d="M12.2 15.6V12.6a4.8 4.8 0 0 1 9.6 0v3" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M8.6 21.6c0-4.3 3.6-7.6 8.4-7.6s8.4 3.3 8.4 7.6c0 2-.8 3.7-2.1 4.9H10.7c-1.3-1.2-2.1-2.9-2.1-4.9z" fill="#fff"/><text x="17" y="24" font-size="7.5" font-weight="700" text-anchor="middle" fill="var(--orange)" font-family="JetBrains Mono, ui-monospace, monospace">40</text></svg></span><div><span id="hdate">Today</span><small id="sub">Loading your training</small></div></div>
     <div class="sync" id="sync"><i></i><span>Connecting</span></div>
   </header>
   <main id="main"><div class="stack"><div class="skeleton"></div><div class="skeleton"></div></div></main>
@@ -987,6 +990,7 @@ function render() {
   memo = {}; deferred = false;
   const ae = document.activeElement, aid = ae && ae.id, sel = ae && 'selectionStart' in ae ? [ae.selectionStart, ae.selectionEnd] : null;
   const wk = weekNo();
+  $('#hdate').textContent = fmtDate(today());
   $('#sub').textContent = S.settings ? (today() < startDate() ? `Starts ${shortDate(startDate())}` : `Week ${wk} · ${wk <= 4 ? 'Habit phase' : 'Progression'}`) : 'Setting up';
   let html = '';
   if (S.view?.type === 'session') html = renderSessionPage(S.view.date);
@@ -1015,7 +1019,7 @@ function renderToday() {
   if (!S.settings && S.dbOk === null) return `<div class="stack"><div class="skeleton"></div><div class="skeleton"></div></div>`;
   let out = `<div class="stack">`;
   if (slipAlert() && !s && !S.planning && !S.forceForm) return slipScreen();
-  out += `<div class="slot" style="padding-top:8px"><span class="label">${today() < startDate() ? 'Program starts ' + esc(fmtDate(startDate())) : 'Today'}</span><div class="hero-date">${esc(fmtDate(ds))}</div>
+  out += `<div class="slot" style="padding-top:8px"><span class="label">${today() < startDate() ? 'Program starts ' + esc(fmtDate(startDate())) : 'Today'}</span>
     <div class="row wrap" style="gap:8px"><span class="kind" ${kindStyle(sl.kind)}>${esc(sl.label)}${sl.kind === 'strength' && !/push|pull|legs/i.test(sl.label) ? ': ' + cap(nextFocus(ds)) : ''}</span><span class="small muted">${esc(sl.def)}${sl.fb ? ' · Plan B: ' + esc(sl.fb) : ''}</span></div></div>`;
   if (weekendAlert() && !s && dow(ds) >= 5) out += `<div class="card warn"><b>Last weekend's tough day was missed.</b><p class="small">Never two weekends in a row. Do the tough one today or tomorrow.</p></div>`;
   const due = testDue(ds);
