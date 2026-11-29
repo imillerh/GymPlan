@@ -713,7 +713,7 @@ function checkinTxt(ds) {
   for (let k = 0; k < 5; k++) {
     const d = addDays(ds, -k), c = S.checkins[d]; if (!c) continue;
     const prot = ['b','l','d'].filter(x => c.protein?.[x]).length;
-    lines.push(`${d}: sleep ${c.sleep ?? '?'} h, food ${c.rating ?? '?'}/5${mealsTxt(c)}, water ${c.water || '?'}, alcohol ${c.alcohol ? 'yes' : 'no'}${c.note ? ', note: ' + c.note : ''}`);
+    lines.push(`${d}: sleep ${c.sleep ?? '?'} h, day grade ${c.rating ?? '?'}/5${mealsTxt(c)}, water ${c.water || '?'}, alcohol ${c.alcohol ? 'yes' : 'no'}${c.note ? ', note: ' + c.note : ''}`);
   }
   return lines.join('\n') || 'No check-ins yet.';
 }
@@ -1087,7 +1087,7 @@ function checkinCard(ds) {
     const word = ['', 'Bad', 'Poor', 'OK', 'Good', 'Great'][c.rating] || 'Not rated';
     return `<button class="card flat habits" data-act="foodDay" data-d="${ds}" style="text-align:left"><div class="row between" style="width:100%"><span class="label">Daily check-in</span><span class="link">Edit</span></div>
       <div class="ci-grid">
-        <div class="ci-t"><b style="color:var(--leaf)">${c.rating ? esc(c.rating) + '<small>/5</small>' : '-'}</b><span>Eating<br>${esc(word)}</span></div>
+        <div class="ci-t"><b style="color:var(--leaf)">${c.rating ? esc(c.rating) + '<small>/5</small>' : '-'}</b><span>Day<br>${esc(word)}</span></div>
         <div class="ci-t"><div class="mdots">${MEALS.map(([k]) => `<i class="${esc(m[k] || '')}"></i>`).join('')}</div><span>Meals<br>${nm ? `${ng}/5 good${nm < 5 ? `, ${5 - nm} to log` : ''}` : 'Not logged'}</span></div>
         <div class="ci-t"><b style="color:${c.sleep >= 7 ? 'var(--sleep)' : 'var(--text)'}">${c.sleep != null ? esc(c.sleep) + '<small>h</small>' : '-'}</b><span>Sleep<br>${c.sleep == null ? 'Not logged' : c.sleep >= 7 ? 'On target' : 'Under 7'}</span></div>
         <div class="ci-t"><b style="color:${c.alcohol ? 'var(--miss)' : 'var(--text)'}">${c.alcohol == null ? '-' : c.alcohol ? 'Yes' : 'No'}</b><span>Alcohol<br>${c.water ? 'Water ' + esc({ 'Under 1 L': '<1 L', '1 to 2 L': '1-2 L' }[c.water] || c.water) : '&nbsp;'}</span></div>
@@ -1205,12 +1205,12 @@ function renderFood() {
   let out = `<div class="stack habits" style="padding-top:8px">`;
   if (!S.checkins[today()]) out += `<button class="btn" data-act="foodDay" data-d="${today()}">Check in for today</button>`;
   out += `<div class="section"><span class="label">This week</span><div class="stats">
-    <div class="stat"><b style="color:var(--leaf)">${n ? (rs / n).toFixed(1) : '-'}</b><span>Food rating</span></div>
+    <div class="stat"><b style="color:var(--leaf)">${n ? (rs / n).toFixed(1) : '-'}</b><span>Day rating</span></div>
     <div class="stat"><b style="color:var(--sleep)">${sn ? (sleep / sn).toFixed(1) : '-'}</b><span>Sleep avg (h), ${good} nights 7+</span></div>
     <div class="stat"><b>${dry}<span class="muted" style="font-size:15px">/${n || 0}</span></b><span>Days without alcohol</span></div></div></div>`;
   out += mealCard();
   out += `<div class="cal-nav"><button data-act="foodMove" data-v="-1" aria-label="Previous month">‹</button><h2>${MON[mo]} ${y}</h2><button data-act="foodMove" data-v="1" aria-label="Next month">›</button></div>${grid}`;
-  out += `<div class="legend"><span><span class="rate mono" style="width:16px;height:16px;border-radius:5px;display:inline-grid;place-items:center;font-size:10px;background:color-mix(in srgb,var(--leaf) 70%,var(--surface2))">5</span>Food rating 1 to 5</span><span class="mono" style="color:var(--sleep);font-weight:700">7h</span><span>sleep, highlighted at 7+</span></div>`;
+  out += `<div class="legend"><span><span class="rate mono" style="width:16px;height:16px;border-radius:5px;display:inline-grid;place-items:center;font-size:10px;background:color-mix(in srgb,var(--leaf) 70%,var(--surface2))">5</span>Day rating 1 to 5</span><span class="mono" style="color:var(--sleep);font-weight:700">7h</span><span>sleep, highlighted at 7+</span></div>`;
   return out + `</div>`;
 }
 
@@ -1334,7 +1334,7 @@ function finishSheet(sh) {
 function ciSheet(sh) {
   const d = sh.d;
   return `<h2>Check-in · ${esc(shortDate(sh.date))}</h2>
-    <div class="section"><span class="label">How well did you eat today</span><div class="seg" style="--n:5">${[[1,'Bad'],[2,'Poor'],[3,'OK'],[4,'Good'],[5,'Great']].map(([n, l]) => `<button class="chip" data-act="ciSet" data-k="rating" data-v="${n}" ${press(d.rating === n)}><b>${n}</b><span>${l}</span></button>`).join('')}</div><p class="small muted">Your gut feeling about the whole day: real meals, veg, protein, not too much junk or snacking. No counting.</p></div>
+    <div class="section"><span class="label">How was the day overall</span><div class="seg" style="--n:5">${[[1,'Bad'],[2,'Poor'],[3,'OK'],[4,'Good'],[5,'Great']].map(([n, l]) => `<button class="chip" data-act="ciSet" data-k="rating" data-v="${n}" ${press(d.rating === n)}><b>${n}</b><span>${l}</span></button>`).join('')}</div><p class="small muted">Your overall grade for the day. Meals, water, alcohol and sleep go below.</p></div>
     <div class="section"><span class="label">Each meal</span>${MEALS.map(([k, l]) => `<div class="mealrow"><span class="small">${l}</span><div class="toggle3">${MEAL_ST.map(([v, t]) => `<button class="chip" data-act="ciMeal" data-k="${k}" data-v="${v}" ${press(d.meals?.[k] === v)}>${t}</button>`).join('')}</div></div>`).join('')}<p class="small muted">Tap again to clear. Leave a meal blank if it was not part of the day.</p></div>
     <div class="section"><span class="label">Water</span><div class="toggle3">${['Under 1 L','1 to 2 L','2 L+'].map(l => `<button class="chip" data-act="ciSet" data-k="water" data-v="${esc(l)}" ${press(d.water === l)}>${l}</button>`).join('')}</div></div>
     <div class="section"><span class="label">Alcohol</span><div class="toggle2"><button class="chip" data-act="ciSet" data-k="alcohol" data-v="0" ${press(d.alcohol === false)}>No</button><button class="chip" data-act="ciSet" data-k="alcohol" data-v="1" ${press(d.alcohol === true)}>Yes</button></div></div>
